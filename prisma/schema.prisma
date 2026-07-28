@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  SCHEDULED
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum JobType {
+  EMAIL
+  WEBHOOK
+  REPORT
+  BATCH
+}
+
+model Job {
+  id               String     @id @default(uuid())
+  type             JobType
+  payload          Json
+  status           JobStatus
+  priority         Int        @default(5)
+  currentAttempts  Int        @default(0)
+  maxAttempts      Int        @default(3)
+  progress         Int        @default(0)
+  result           Json?
+  error            Json?
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  workerId         String?
+  heartbeatAt      DateTime?
+  leaseExpiresAt   DateTime?
+  idempotencyKey   String?    @unique
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  logs             JobLog[]
+
+  @@index([status, type])
+  @@index([status, priority])
+  @@index([leaseExpiresAt])
+}
+
+model JobLog {
+  id        String   @id @default(uuid())
+  jobId     String
+  level     String
+  message   String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
