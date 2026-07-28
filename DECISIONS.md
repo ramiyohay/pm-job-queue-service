@@ -22,3 +22,6 @@
 
 ## 5. One Thing I Would Do Differently With More Time
 Add an outbox/reconciliation process so database creation and Redis enqueueing are eventually atomic, plus integration tests using Testcontainers and cooperative cancellation for running batch jobs.
+
+## 6. Canceling a job
+For this task, we can only cancel PENDING jobs, meaning jobs that didn't start yet

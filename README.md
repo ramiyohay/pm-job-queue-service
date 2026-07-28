@@ -22,12 +22,14 @@ Scheduled:
 ```bash
 curl -X POST http://localhost:3000/jobs -H 'content-type: application/json' -d '{"type":"REPORT","payload":{"name":"sales"},"scheduledAt":"2026-07-28T12:00:00.000Z"}'
 ```
-
 Status: `GET /jobs/:id`  
 List: `GET /jobs?status=PENDING&type=EMAIL`  
 Cancel: `POST /jobs/:id/cancel`  
 Retry: `POST /jobs/:id/retry`  
 Health: `GET /health`
+
+## POSTMAN
+For testing, there are postman JSON files that can be imported and used.
 
 ## Architecture
 
