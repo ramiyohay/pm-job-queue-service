@@ -37,6 +37,7 @@ function setup() {
     },
     $transaction: jest.fn((ops) => Promise.all(ops)),
   };
+
   const bullJob = { remove: jest.fn().mockResolvedValue(undefined) };
   const queue: any = {
     toBullPriority: jest.fn((p) => 11 - p),
@@ -50,6 +51,7 @@ function setup() {
       getCompletedCount: jest.fn().mockResolvedValue(5),
     },
   };
+
   return { service: new JobsService(prisma, queue), prisma, queue, bullJob };
 }
 
@@ -61,6 +63,7 @@ describe("JobsService", () => {
       payload: { to: "a@b.com" },
       priority: 8,
     });
+
     expect(queue.queue.add).toHaveBeenCalledWith(
       JobType.EMAIL,
       { jobId: "job-1" },
@@ -76,13 +79,17 @@ describe("JobsService", () => {
         clientVersion: "test",
       }),
     );
+
     const existing = { ...baseJob, idempotencyKey: "same-key" };
+
     prisma.job.findUniqueOrThrow.mockResolvedValue(existing);
+
     const result = await service.create({
       type: JobType.EMAIL,
       payload: {},
       idempotencyKey: "same-key",
     });
+
     expect(result).toBe(existing);
     expect(queue.queue.add).not.toHaveBeenCalled();
   });
@@ -97,17 +104,20 @@ describe("JobsService", () => {
         }),
       }),
     );
+
     expect(bullJob.remove).toHaveBeenCalled();
     expect(result.id).toBe("job-1");
   });
 
   it("rejects cancellation after processing has started", async () => {
     const { service, prisma } = setup();
+
     prisma.job.updateMany.mockResolvedValue({ count: 0 });
     prisma.job.findUnique.mockResolvedValue({
       ...baseJob,
       status: JobStatus.PROCESSING,
     });
+
     await expect(service.cancel("job-1")).rejects.toBeInstanceOf(
       ConflictException,
     );
@@ -115,7 +125,9 @@ describe("JobsService", () => {
 
   it("returns not found for an unknown job", async () => {
     const { service, prisma } = setup();
+
     prisma.job.findUnique.mockResolvedValue(null);
+
     await expect(service.get("missing")).rejects.toBeInstanceOf(
       NotFoundException,
     );
@@ -123,16 +135,19 @@ describe("JobsService", () => {
 
   it("manually retries only a failed job", async () => {
     const { service, prisma, queue } = setup();
+
     prisma.job.findUniqueOrThrow.mockResolvedValue({
       ...baseJob,
       status: JobStatus.PENDING,
     });
+
     await service.retry("job-1");
     expect(prisma.job.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "job-1", status: JobStatus.FAILED },
       }),
     );
+
     expect(queue.queue.add).toHaveBeenCalled();
   });
 
@@ -144,16 +159,19 @@ describe("JobsService", () => {
       page: 1,
       limit: 20,
     });
+
     expect(prisma.job.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { status: JobStatus.PENDING, type: JobType.EMAIL },
       }),
     );
+
     expect(result.total).toBe(1);
   });
 
   it("returns queue health statistics", async () => {
     const { service } = setup();
+    
     await expect(service.health()).resolves.toEqual({
       status: "ok",
       queue: { waiting: 1, active: 2, delayed: 3, failed: 4, completed: 5 },
