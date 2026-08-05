@@ -2,6 +2,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Logger 
 } from "@nestjs/common";
 import { JobStatus, Prisma } from "@prisma/client";
 import { CreateJobDto } from "./dto/create-job.dto";
@@ -15,6 +16,7 @@ export class JobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queue: QueueService,
+    private readonly logger = new Logger(JobsService.name)
   ) {}
 
   // Create a new job and enqueue it for processing
@@ -36,6 +38,8 @@ export class JobsService {
           idempotencyKey: dto.idempotencyKey,
         },
       });
+
+      this.logger.log(`Created job ${job.id} of type ${job.type} with status ${job.status}`);
     } catch (error) {
       if (
         // Check for unique constraint violation on idempotencyKey
@@ -47,6 +51,8 @@ export class JobsService {
           where: { idempotencyKey: dto.idempotencyKey },
         });
       }
+
+      this.logger.error(`Failed to create job of type ${dto.type}`);
 
       throw error;
     }
@@ -60,6 +66,8 @@ export class JobsService {
         job.maxAttempts,
         scheduledAt,
       );
+
+      this.logger.log(`Enqueued job ${job.id} of type ${job.type} with priority ${job.priority}`);
     } catch (error) { // If enqueueing fails, we mark the job as failed and log the error
       await this.prisma.job.update({
         where: { id: job.id },
@@ -68,6 +76,8 @@ export class JobsService {
           error: { message: "Failed to enqueue job" },
         },
       });
+
+      this.logger.error(`Failed to enqueue job ${job.id} of type ${job.type}`);
 
       throw error;
     }
@@ -83,6 +93,8 @@ export class JobsService {
     });
 
     if (!job) throw new NotFoundException("Job not found - " + id);
+
+    this.logger.log(`Retrieved job ${job.id} of type ${job.type} with status ${job.status}`);
 
     return job;
   }
@@ -124,6 +136,8 @@ export class JobsService {
 
     if (queueJob) await queueJob.remove().catch(() => undefined);
 
+    this.logger.log(`Cancelled job ${id}`);
+
     return this.get(id);
   }
 
@@ -148,6 +162,7 @@ export class JobsService {
 
       throw new ConflictException("Only failed jobs can be retried");
     }
+
     const job = await this.prisma.job.findUniqueOrThrow({ where: { id } });
 
     await this.queue.queue
@@ -155,6 +170,8 @@ export class JobsService {
       .then((q) => q?.remove().catch(() => undefined));
 
     await this.enqueue(job.id, job.type, job.priority, job.maxAttempts, null);
+
+    this.logger.log(`Retried job ${job.id} of type ${job.type} with priority ${job.priority}`);
 
     return this.get(id);
   }
@@ -201,5 +218,7 @@ export class JobsService {
         removeOnFail: false,
       },
     );
+
+    this.logger.log(`Enqueued job ${id} of type ${type} with priority ${priority} and delay ${delay}ms`);
   }
 }
